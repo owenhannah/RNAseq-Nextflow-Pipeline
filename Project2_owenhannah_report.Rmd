@@ -1,0 +1,488 @@
+---
+title: "Project2_owenhannah_report"
+output: html_document
+---
+
+```{r}
+library(DESeq2)
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library("RColorBrewer")
+library("pheatmap")
+library(fgsea)
+library(ggrepel)
+```
+
+
+#Introduction
+Type 1 diabetes (T1D) is a chronic autoimmune disease caused by the destruction of B-cells that produce insulin. Previous studies have identified a large number of genes associated with T1D, including Tyrosine Kinase 2 (TYK2), which encodes for a kinase critical in the signaling pathway that type I interferon is a part of. It is thought that TYK2 inhibition may be a therapeutic target, because some TYK2 variants can partially reduce expression and can offer lower risk of T1D and other autoimmune conditions. This study was performed to elucidate the role and function of TYK2 in beta cell development. Researchers generated a TYK2 knockout in human induced pluripotent stem cell’s (iPSCs) and then differentiated them, and compared their development to wild–type controls. The study used RNA sequencing to profile the differential expression of genes and enriched biological pathways. The reads produced by RNAseq were mapped to the GRCh38 human reference genome with STAR aligner, and gene expression was counted using Rsubread. The differential expression was analyzed with DESeq2. In my analysis, I replicated the pipelines used on their RNA-seq data including quality control assessments with FastQC and MultiQC. Pathway enrichment analysis and FGSEA were used to identify biological processes regulated by TYK2 in the beta cells responsible for insulin production.
+
+#Methods
+
+I downloaded paired-end FASTQ files from the BF528 SCC directory, consisting of 3 biological replicates of wild type and knock-out of TYK2 human pluripotenet stem cells. I first performed an initial quality control on the paired end FASTQ files using FASTQC v0.12.1 [1] using default parameters.I created a genome index using STAR v2.7.11b [2] in genome generate mode with default parameters. The reference genome used was GrCh38 primary assembly genome and gene annotations were provided by the gencode v45 primary assembly. Next, I aligned the sequencing reads against the genome index produced using STAR v2.7.11b [2] specifying output as an unsorted BAM file and directing standard error to a log file. Post-alignment quality control was performed using MULTIQC v1.25 [3] to aggregate and assess the read quality metrics and alignment logs across all samples. Read counting was performed to produce counts for every gene in every sample, using VERSE v0.1.5 [4] indicating unsorted paired-end reads as the input data. I then combined the counts produced by VERSE v0.1.5 [4] into a single matrix for future comparison between samples. 
+
+To analyze the counts, differential analysis was performed. First, I filtered the counts data so that each gene had at least 10 counts for each sample. Before filtering the number of genes was 63,241, and was reduced to 18,513 after filtering. Differential gene analysis was performed using DESEQ2 v [6] comparing control versus experimental conditions using Benjamini-Hochberg FDR correction. Genes were then filtered for significant differential expression, with genes having a padj value less than 0.05 being kept for further analysis. There were 1218 genes kept for further analysis. I then used Enrichr [6,7,8]  to analyze the pathways that the 1218 significant genes were part of. Next, sample quality and relationships were assessed using principal component analysis (PCA). Count data was normalized using variance stabilizing transformation (VST) from DESeq2 v[5] with blind = FALSE. PCA results were visualised using ggplot2 v [9] with ggrepel v [10] for label positioning. Sample-to-sample distances were calculated as Euclidean distances between the VST counts and visualised as a heatmap using the pheatmap v [11] package.
+
+Gene set enrichment analysis (GSEA) was performed using the fgsea v [12] package to identify enriched biological pathways. Genes were ranked by log2 fold change. Pathway annotations were obtained from MSigDB C2 canonical pathways collection. Gene sets containing 15-500 genes were tested for enrichment, and top significantly enriched pathways were identified and visualised. 
+
+Differential expression results were visualised using a volcano plot created with ggplot2 v [9]. Genes were classified as upregulated (log2 fold change > 0.6 and padj <.05) or downregulated (log2 fold change > -0.6 and padj <0.05), or not significant.  Lastly, top enriched pathways from GSEA were visualized with barplots using ggplot2 v [9]. 
+
+
+[1]Andrews, S. (2010). FastQC: A Quality Control Tool for High Throughput Sequence Data [Online]. Available online at: http://www.bioinformatics.babraham.ac.uk/projects/fastqc/
+[2]Dobin A, Davis CA, Schlesinger F, Drenkow J, Zaleski C, Jha S, Batut P, Chaisson M, Gingeras TR. STAR: ultrafast universal RNA-seq aligner. Bioinformatics. 2013 Jan 1;29(1):15-21. doi: 10.1093/bioinformatics/bts635. Epub 2012 Oct 25. PMID: 23104886; PMCID: PMC3530905.
+[3]Philip Ewels, Måns Magnusson, Sverker Lundin, Max Käller, MultiQC: summarize analysis results for multiple tools and samples in a single report, Bioinformatics, Volume 32, Issue 19, October 2016, Pages 3047–3048, https://doi.org/10.1093/bioinformatics/btw354
+[4]VERSE: a versatile and efficient RNA-Seq read counting tool Qin Zhu, Stephen A Fisher, Jamie Shallcross, Junhyong Kim bioRxiv 053306; doi: https://doi.org/10.1101/053306
+[5]Love, M.I., Huber, W., Anders, S. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2 Genome Biology 15(12):550 (2014)
+[6]Chen EY, Tan CM, Kou Y, Duan Q, Wang Z, Meirelles GV, Clark NR, Ma'ayan A. Enrichr: interactive and collaborative HTML5 gene list enrichment analysis tool. BMC Bioinformatics. 2013; 128(14).
+[7]Kuleshov MV, Jones MR, Rouillard AD, Fernandez NF, Duan Q, Wang Z, Koplev S, Jenkins SL, Jagodnik KM, Lachmann A, McDermott MG, Monteiro CD, Gundersen GW, Ma'ayan A. Enrichr: a comprehensive gene set enrichment analysis web server 2016 update. Nucleic Acids Research. 2016; gkw377 .
+[8]Xie Z, Bailey A, Kuleshov MV, Clarke DJB., Evangelista JE, Jenkins SL, Lachmann A, Wojciechowicz ML, Kropiwnicki E, Jagodnik KM, Jeon M, & Ma’ayan A. Gene set knowledge discovery with Enrichr. Current Protocols, 1, e90. 2021. doi: 10.1002/cpz1.90
+[9]H. Wickham. ggplot2: Elegant Graphics for Data Analysis. Springer-Verlag New York, 2016
+[10]Slowikowski K (2024). _ggrepel: Automatically Position Non-Overlapping Text Labels with 'ggplot2'_. R package version 0.9.5, <https://CRAN.R-project.org/package=ggrepel>.
+[11]Kolde R (2025). _pheatmap: Pretty Heatmaps_. R package version 1.0.13, <https://CRAN.R-project.org/package=pheatmap>.
+[12]Korotkevich G, Sukhov V, Sergushichev A (2019). “Fast gene set enrichment analysis.” bioRxiv. doi:10.1101/060012, http://biorxiv.org/content/early/2016/06/20/060012.
+
+# MultiQC Analysis
+I used MultiQC to combine FastQC metrics and STAR logs into a comprehensive report on the quality of the sample reads. For all 6 biological samples the percent aligned was above 95%, indicating that the alignment was performed well. The samples were also sequenced to a high depth, with 80-100million+ reads per sample. Additionally, the GC content for all the samples was between 48 and 50%, which makes sense for a human genome. The GC content resembles a normal distribution, indicating there are no biases in sequencing data.  The Phred score is above 30 along the entire length of the samples indicating there were no issues with base calling quality although there is a slight bias towards the beginning of the samples. A bias at the beginning is expected in RNAseq analyses due to an unavoidable bias in primers. The adapter content is also relatively low across the sequences, indicating that there is no adapter contamination. STAR additionally does not force end to end alignment and handles adaptor sequences so they do not significantly affect results. 
+
+Although the MultiQC report overall indicates that the alignments were performed well, there is a high degree of duplication across all samples. This is likely because of the depth of the sequencing, there are 80-100million+ reads per sequence, even though the duplication is ~70-80%, the majority of the reads align suggesting that it is not a concern. There are also a number of overrepresented sequences, this is not indicative of a low quality experiment as the total reads add up to around 1 million so it makes up a very minor percent of the total reads. 
+
+Overall I believe that this experiment was of high quality due to the percent aligned, depth of sequencing, and GC content despite the duplications and overrepresented sequences. This experiment is suitable for downstream analysis.
+
+
+
+#Counts filtering
+To filter the counts matrix, I added a threshold of greater than or equal to 10 every sample for every gene. The gene must have all 6 samples pass the threshold, this is to increase the statistical power and reduce noise. Differenetial expression analysis works better with counts higher than 10, so it ensures that the results we produce are statistically meaningful. Removing low count genes also removes genes with very low expression which likely arent having meaningful biological impact. Having a threshold of 10 across all samples means that the gene must also be expressed in both wild type and knock out conditions. This means that we are only testing genes that have differntial levels of expression and are not only on/off. 
+
+Lastly, removing counts greatly reducees the computing resources needed. I reduced my gene set from 60,000+ genes down to ~18,000 genes. Fewer tests needed to analyze differential expression means that the power of the results are higher. 
+
+## Counts Matrix
+
+```{r}
+
+cts_df <- read.csv("results/all_counts.tsv", sep = "\t", row.names = "gene", check.names = FALSE)
+cts_df = cts_df[-1, ]
+cts <- as.matrix(sapply(cts_df, as.numeric))
+rownames(cts) <- rownames(cts_df)
+head(cts)
+
+```
+
+
+## Filtering
+
+Before filtering -- 63241 genes present.
+After filtering -- 18513 genes present. 
+
+I filtered so that each row has to have at least 10 counts for each sample. If each column has 10 counts then the gene is kept. 
+```{r}
+
+filtered_cts = cts[rowSums(cts>=10) >= 6,]
+head(filtered_cts)
+nrow(filtered_cts)
+nrow(cts)
+
+```
+
+## Read in ColData
+```{r}
+coldata = read.csv('coldata.csv')
+coldata
+```
+
+
+#Filtered vs unfiltered data
+
+```{r}
+before <- nrow(cts)           # number of genes before filtering
+after <- nrow(filtered_cts)   # number of genes after filtering
+
+library(ggplot2)
+
+df <- data.frame(
+  Stage = factor(c("Before filtering", "After filtering"),
+                 levels = c("Before filtering", "After filtering")),  # ensure order
+  Genes = c(before, after)
+)
+
+ggplot(df, aes(x = Stage, y = Genes, fill = Stage)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  geom_text(aes(label = Genes), vjust = -0.3, size = 5) +
+  theme_minimal() +
+  theme(legend.position = "none") +
+  labs(
+    title = "Number of Genes Before and After Filtering (≥10 counts)",
+    y = "Number of Genes",
+    x = ""
+  )
+```
+
+```{r}
+
+before_totals <- data.frame(
+  gene = rownames(cts),
+  total_counts = rowSums(cts),
+  status = "Before Filtering"
+)
+# Calculate total counts per gene for AFTER filtering
+after_totals <- data.frame(
+  gene = rownames(filtered_cts),
+  total_counts = rowSums(filtered_cts),
+  status = "After Filtering"
+)
+combined_data <- rbind(before_totals, after_totals)
+
+ggplot(combined_data, aes(x = total_counts, fill = status)) +
+  geom_histogram(bins = 50) +
+  facet_wrap(~status, ncol = 1, scales = "free_y") +
+  scale_fill_manual(values = c("Before Filtering" = "salmon", 
+                                "After Filtering" = "turquoise")) +
+  scale_x_log10(labels = scales::comma) +
+  labs(
+    title = "Distribution of Gene Expression Levels: Before vs After Filtering",
+    x = "Total Counts per Gene (log10 scale)",
+    y = "Number of Genes"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(hjust = 0.5, face = "bold"),
+    legend.position = "none",
+    strip.text = element_text(face = "bold", size = 12)
+  )
+```
+
+
+
+# Differential Analysis
+```{r}
+dds = DESeqDataSetFromMatrix(countData = filtered_cts,
+                             colData = coldata,
+                             design = ~ condition)
+```
+
+```{r}
+
+dds = DESeq(dds)
+res = results(dds, contrast=c("condition","control","exp"))
+```
+
+```{r}
+resOrdered <- res[order(res$padj),]
+deseq2_res <- as_tibble(resOrdered, rownames='gene')
+deseq2_res
+```
+
+```{r}
+ids <- read_tsv("results/id2name.txt", col_names = c('gene', 'symbol'))
+deseq2_res <- deseq2_res %>% left_join(ids) %>% relocate(symbol)
+deseq2_res
+
+```
+
+
+## Top 10 Genes by Padj (Table)
+
+```{r}
+# Nicely formatted top 10
+top10_genes <- deseq2_res %>%
+  arrange(padj) %>%
+  head(10) %>%
+  select(symbol, log2FoldChange, padj) %>%
+  mutate(
+    log2FoldChange = round(log2FoldChange, 3),
+    padj = format(padj, scientific = TRUE, digits = 3)
+  )
+
+knitr::kable(top10_genes, 
+      col.names = c("Gene Symbol", "Log2 Fold Change", "Adjusted P-value"),
+      caption = "Top 10 Differentially Expressed Genes")
+```
+
+
+## Filtering for Padj
+
+There are 1218 genes that satisy the padj threshold of less than .05.
+```{r}
+
+pos_res <- deseq2_res %>% filter(padj < .05) %>% select(symbol)
+pos_res
+
+write.table(pos_res, file = "positive_sig_genes.txt", col.names = F, row.names = F, quote= F)
+```
+
+#ENRICHR
+The top pathways for enrichr are the (1)Reactome pathways 2024 which is involved in extracellcular matrix organisation. The (2)Wikipathways 2024 Human, which involved in the lineage mapping for neuronal differentiation. And lastly, (3) Bioplanet 2019,which is involved in the regulation of the extracellular matrix. Compared to the papers results, pathways that regulate the extracellular matrix are both enriched. Additionally, neuronal pathways are enriched in both the paper and my results. Pathways that do not appear in my results but are present in the paper are regulation of gene expression in beta cells, and regulation of protein kinases. These were not in my top results but appear in their most enriched pathways. 
+
+One reason that there are discrepencies could be on how they filter their genes, if they chose a different pvalue, count threshold, or filtered for select genes or pathways of interest. 
+
+
+#RNASeq quality control
+
+The PCA plot produced shows 86% variance in PC1 and 10% variance in PC2. The plot shows a clear separation between the control and knock-out samples suggesting the experiment was successful and we are seeing a difference in gene expression. One of the knock-out samples however is an outlier compared to the other two knock-out samples. This outlier doesn't change the fact though that we still see clear goruping between control and experimental samples.
+
+The sample-to-sample distance plot also shows a clear difference in gene expression between control and knockout-samples. The knock-out samples are clustered in the top left of the heat map - and have a lower sample-to-sample distance. The control distance to knock-out are in the top right and bottom left corner of the heat map and have a higher distance. Lastly the control samples are clustered in the bottom right corner and have a low distance between them. 
+
+
+# PCA Plot
+
+```{r}
+vsd <- vst(dds, blind=FALSE)
+
+plotPCA(vsd, intgroup=c("condition"))
+
+pcaData <- plotPCA(vsd, intgroup=c("condition"), returnData=TRUE)
+percentVar <- round(100 * attr(pcaData, "percentVar"))
+ggplot(pcaData, aes(PC1, PC2, color=condition, label=name)) +
+  geom_point(size=3) +
+  geom_text_repel(size=3) +
+  xlab(paste0("PC1: ", percentVar[1], "% variance")) +
+  ylab(paste0("PC2: ", percentVar[2], "% variance")) +
+  coord_fixed() +
+  theme_bw() +
+  ggtitle("PCA Plot with VSD") +
+  theme(plot.title = element_text(hjust = 0.5, size=16, face="bold"))
+
+
+```
+
+
+#Heatmap of sample to sample distances
+
+```{r}
+
+sampleDists <- dist(t(assay(vsd)))
+
+
+sampleDistMatrix <- as.matrix(sampleDists)
+rownames(sampleDistMatrix)
+colnames(sampleDistMatrix)
+colors <- colorRampPalette( rev(brewer.pal(9, "Blues")) )(255)
+pheatmap(
+  sampleDistMatrix,
+  clustering_distance_rows = sampleDists,
+  clustering_distance_cols = sampleDists,
+  col = colors,
+  main = "Sample-to-sample distances",
+  display_numbers = TRUE,   # show numeric distances
+  fontsize_number = 8,
+  border_color = NA,
+
+)
+```
+
+
+
+#FGSEA Analysis
+
+
+```{r}
+BiocManager::install("fgsea")
+```
+
+
+```{r}
+deseq2_res_ordered <- deseq2_res %>% 
+  drop_na() %>% 
+  distinct(symbol, .keep_all = TRUE) %>%
+  arrange(desc(log2FoldChange))
+
+rnk_list <- setNames(deseq2_res_ordered$log2FoldChange, deseq2_res_ordered$symbol)
+head(rnk_list, 10)
+```
+
+
+
+
+```{r}
+pathways <- gmtPathways("c2.cp.v2025.1.Hs.symbols.gmt")
+head(pathways)
+
+fgseaRes <- fgsea(pathways, rnk_list, minSize=15, maxSize=500)
+head(fgseaRes[order(pval), ])
+
+```
+
+#Differential Expression Analysis
+
+Comment briefly on the results of the DAVID or ENRICHR analysis and the table you created and what it indicates about the biological processes that might be affected by the treatment.
+Comment briefly on the results of the fgsea analysis
+Compare the results from your DAVID/ENRICHR analysis and your fgsea analysis and comment on any similarities or differences you observe
+
+ENRICHR analysis of the 1218 significantly differnetially expressed genes (padj<.05) indicated enrichment in extracellular matrix pathways involved in regulation in neuronal and beta cells. This suggests that TYK2 knockout affects the regulation and maintenance of the extracellular matrix, and that the extracellular matrix is important in maintaining the normal structure and function of insulin producing beta cells. 
+
+Interestingly, my top pathway results from FGSEA indicate that the PID P53 Downstream Pathway is the most significant result. P53 is a tumor suppressor gene which at least at surface level does not seem to be involved with Type 1 Diabetes pathology. In my 4th most significant result from FGSEA though, is the Reactome Extracellular matrix organization, which is similar to my ENRICHR analysis that multiple pathways involved in the extracellular matrix. The enrichment of this pathway is more line with rish of Type I Diabetes due to the extracellular matrices involvement in protecting the insulin producing beta cells from "rogue" immune cells. 
+
+
+##Enrichment Pathway Plot
+
+```{r}
+plotEnrichment(pathways[["PID_P53_DOWNSTREAM_PATHWAY"]],
+               rnk_list) + labs(title="PID_P53_DOWNSTREAM_PATHWAY")
+```
+
+
+```{r}
+topPathwaysUp <- fgseaRes[ES > 0][head(order(pval), n=10), pathway]
+topPathwaysDown <- fgseaRes[ES < 0][head(order(pval), n=10), pathway]
+topPathways <- c(topPathwaysUp, rev(topPathwaysDown))
+plotGseaTable(pathways[topPathways], rnk_list, fgseaRes, 
+              gseaParam=0.5)
+```
+
+
+
+```{r}
+top_results <- fgseaRes %>%
+  filter(pathway %in% topPathways) %>%
+  mutate(
+    pathway_clean = gsub("REACTOME_|KEGG_|BIOCARTA_|WP_|PID_", "", pathway),
+    pathway_clean = gsub("_", " ", pathway_clean)
+  ) %>%
+  arrange(NES) %>%
+  mutate(pathway_clean = factor(pathway_clean, levels = pathway_clean))
+
+# Create barplot with cleaned names
+ggplot(top_results, aes(x = NES, y = pathway_clean, fill = NES > 0)) +
+  geom_col() +
+  scale_fill_manual(values = c("TRUE" = "salmon", "FALSE" = "turquoise"),
+                    labels = c("Down-regulated", "Up-regulated"),
+                    name = "Direction") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 9),
+    legend.position = "top",
+    plot.title = element_text(hjust = 0.5, face = "bold")
+  ) +
+  labs(
+    title = "Normalized Enrichment Scores for Top Pathways",
+    x = "Normalized Enrichment Score (NES)",
+    y = NULL
+  )
+
+```
+
+
+#Paper Figures
+
+In total my results produced 47 up and down regulated genes. 13 of those genes were upregulated and 34 of the genes were downregulated. This in contrast to their 19 total up or downregulated genes, 16 of which were upregulated and 3 of which were downrregulated. This is in direct contrast to my findings, which less upregulated genes and more downregulated genes than their analysis. 
+
+The top pathways for enrichr are the (1)Reactome pathways 2024 which is involved in extracellcular matrix organisation. The (2)Wikipathways 2024 Human, which involved in the lineage mapping for neuronal differentiation. And lastly, (3) Bioplanet 2019,which is involved in the regulation of the extracellular matrix. Compared to the papers results, pathways that regulate the extracellular matrix are both enriched. Additionally, neuronal pathways are enriched in both the paper and my results. Pathways that do not appear in my results but are present in the paper are regulation of gene expression in beta cells, and regulation of protein kinases. These were not in my top results but appear in their most enriched pathways. 
+
+One reason that there are discrepencies could be on how they filter their genes, if they chose a different pvalue, count threshold, or filtered for select genes or pathways of interest. 
+
+```{r}
+# Count all significant pathways (padj < 0.05)
+fgseaRes %>%
+  filter(padj < 0.05) %>%
+  count(NES > 0)
+
+# Or more explicitly:
+fgseaRes %>%
+  filter(padj < 0.05) %>%
+  summarise(
+    Upregulated = sum(NES > 0),
+    Downregulated = sum(NES < 0),
+    Total = n()
+  )
+```
+
+
+
+## 3c
+c Volcano plot for S5 differentially expressed genes for WT and KO. Significantly downregulated genes, iris blue; upregulated genes, soft red. Selected genes of interest are highlighted.
+
+```{r}
+log2fc_cutoff <- 0.6
+padj_cutoff <- 0.05
+
+de <- deseq2_res %>%
+mutate(
+diffexpressed = case_when(
+log2FoldChange > log2fc_cutoff & padj < padj_cutoff ~ "Up",
+log2FoldChange < -log2fc_cutoff & padj < padj_cutoff ~ "Down",
+TRUE ~ "Not Significant"
+),
+delabel = ifelse(padj < 0.05 & abs(log2FoldChange) > 2, symbol, NA)
+)
+
+ggplot(de, aes(x = log2FoldChange, y = -log10(pvalue),
+color = diffexpressed, label = delabel)) +
+geom_point(alpha = 0.7, size = 2.2) +
+geom_text_repel(max.overlaps = 15, size = 3) +
+scale_color_manual(values = c("Down" = "turquoise",
+"Not Significant" = "black",
+"Up" = "salmon")) +
+geom_vline(xintercept = c(-log2fc_cutoff, log2fc_cutoff),
+color = "black", linetype = "dashed") +
+geom_hline(yintercept = -log10(padj_cutoff),
+color = "black", linetype = "dashed") +
+theme_minimal(base_size = 13) +
+labs(
+title = "Volcano Plot of Differentially Expressed Genes",
+x = "Log2 Fold Change",
+y = "-log10(p-value)",
+color = "Expression",
+##ylim = 5
+) +
+theme(
+plot.title = element_text(hjust = 0.5, face = "bold"),
+legend.position = "top"
+)
+```
+
+
+## 3f
+f Selected up- and down- regulated Reactome enrichment pathways in S5 KO cells compared to WT. 
+
+```{r}
+# Select top pathways
+plot_df <- fgseaRes %>%
+  as_tibble() %>%
+  arrange(padj) %>%
+  mutate(Direction = ifelse(NES > 0, "Upregulated", "Downregulated")) %>%
+  group_by(Direction) %>%
+  slice_head(n = 3) %>%          # Top 10 from each direction
+  ungroup() %>%
+  mutate(
+    pathway = gsub("REACTOME_|KEGG_|WP_", "", pathway),  # clean names
+    pathway = gsub("_", " ", pathway),
+    pathway = factor(pathway, levels = rev(unique(pathway)))
+  )
+
+# Plot
+ggplot(plot_df, aes(x = abs(NES), y = pathway, fill = padj)) +
+  geom_col() +
+  facet_wrap(~Direction, scales = "free_y", ncol = 1) +
+  scale_fill_gradientn(
+    colors = c("red", "magenta", "blue"),
+    values = scales::rescale(c(0.01, 0.02, 0.04)),
+    name = expression("Adjusted " * italic(p) * " value")
+  ) +
+  labs(
+    x = "Normalized Enrichment Score (|NES|)",
+    y = NULL,
+    title = "Reactome enrichment"
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    axis.text.y = element_text(size = 10),
+    axis.title.x = element_text(size = 12, face = "bold", color = "blue"),
+    plot.title = element_text(face = "bold"),
+    legend.position = "left",
+    strip.text = element_text(size = 12, face = "bold")
+  )
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
